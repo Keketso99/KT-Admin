@@ -18276,7 +18276,7 @@ function openIndividualChat(chatId) {
 
     }
 
-    markConversationRead(chatId);
+    markConversationRead(chatId, null, true);
 
 }
 
@@ -18305,10 +18305,15 @@ function mapSupportMessageRow(row) {
 
 }
 
-function markConversationRead(chatId, onDone) {
+function markConversationRead(chatId, onDone, clearMarkedUnread) {
+
+    // Only OPENING a chat clears a "marked as unread" flag; leaving or live
+    // messages arriving in an open chat never do.
+    const readUpdate = { admin_last_read_at: new Date().toISOString() };
+    if (clearMarkedUnread) readUpdate.admin_marked_unread = false;
 
     sb.from("support_conversations")
-        .update({ admin_last_read_at: new Date().toISOString() })
+        .update(readUpdate)
         .eq("id", chatId)
         .then(function (res) {
 
@@ -19678,7 +19683,7 @@ function markChatUnread() {
     if (!currentChat) return;
 
     sb.from("support_conversations")
-        .update({ admin_last_read_at: null })
+        .update({ admin_marked_unread: true })
         .eq("id", currentChat.id)
         .then(function (res) {
 
