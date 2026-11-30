@@ -12493,6 +12493,11 @@ body.activity-modal-open{
 }
 
 
+/* Keep line breaks the sender typed (same as the user app) */
+.message-content .message-text{
+    white-space:pre-wrap;
+}
+
 
 /* ===== css/media.css ===== */
 /* =========================================================
