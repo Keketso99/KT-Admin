@@ -29,7 +29,8 @@ const CSS_ORDER = [
     "css/support-chat.css",
     "css/media.css",
     "css/settings.css",
-    "css/manual.css"
+    "css/manual.css",
+    "css/no-media-highlight.css"
 ];
 
 const JS_ORDER = [

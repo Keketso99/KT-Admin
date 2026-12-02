@@ -1,0 +1,74 @@
+/* =========================================================
+   NO COLOUR FEEDBACK ON PHOTOS, VIDEOS AND DOCUMENTS
+   Removes the colours that appear when a photo / video /
+   document is clicked, pressed, long-pressed or hovered
+   (phone tap flash, text-selection tint, focus ring, hover
+   border/shadow). Layout, sizes and click actions are
+   unchanged. Loaded last so it wins over earlier rules.
+   ========================================================= */
+
+img,
+video,
+.message-attachment-media,
+.message-attachment-photo,
+.message-attachment-image,
+.message-attachment-file,
+.message-video-box,
+.message-video-box video,
+.message-video-play,
+.message-video-play span,
+.support-media-viewer,
+.support-media-viewer img,
+.support-media-viewer video,
+.kt-photo-host,
+.kt-photo-clickable,
+.documents,
+.documents > div,
+.documents img,
+.proof-image,
+.proof-image img,
+.media-content-item,
+.media-content-thumbnail,
+.media-content-thumbnail img {
+    -webkit-tap-highlight-color: transparent !important;
+    -webkit-touch-callout: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+}
+
+/* No selection tint (long press) */
+img::selection,
+video::selection,
+.message-attachment-media *::selection,
+.message-video-box *::selection,
+.media-content-thumbnail *::selection,
+.documents *::selection,
+.proof-image *::selection {
+    background: transparent !important;
+}
+
+/* No focus ring / outline colour after a click or tap */
+img:focus,
+img:active,
+video:focus,
+video:active,
+.message-video-play:focus,
+.message-video-play:active,
+.message-attachment-media:focus,
+.message-attachment-file:focus,
+.kt-photo-clickable:focus,
+.kt-photo-clickable:active,
+.media-content-thumbnail:focus,
+.media-content-thumbnail:active {
+    outline: none !important;
+    filter: none !important;
+}
+
+/* No hover / press colour on the media card (border + shadow) */
+.media-content-item:hover,
+.media-content-item:active,
+.media-content-item:focus {
+    border-color: #e5e5e5 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+}
