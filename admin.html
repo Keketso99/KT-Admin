@@ -18,18 +18,18 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
 rel="stylesheet">
 <style>
 /* KT startup splash — identical on every phone (logo + app name) */
-#kt-splash{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;background:#ffffff;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .3s ease}
+#kt-splash{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483647;background:#ffffff;display:flex;flex-direction:column;align-items:center;transition:opacity .3s ease}
 #kt-splash.kt-hide{opacity:0;pointer-events:none}
-#kt-splash img{width:128px;height:128px;object-fit:contain;display:block;margin-top:-4vh}
-#kt-splash .kt-splash-name{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 7vh);text-align:center;font-family:Roboto,"Segoe UI",system-ui,-apple-system,Arial,sans-serif;font-size:22px;font-weight:400;letter-spacing:.2px;color:#202124;opacity:0;animation:ktNameIn .35s ease .1s forwards}
-@keyframes ktNameIn{to{opacity:1}}
+#kt-splash .kt-splash-logo{flex:1;display:flex;align-items:center;justify-content:center}
+#kt-splash img{width:92px;height:53px;display:block}
+#kt-splash .kt-splash-name{margin:0;padding-bottom:calc(48px + env(safe-area-inset-bottom,0px));text-align:center;font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-size:24px;line-height:32px;font-weight:500;color:oklch(0.22 0.08 260)}
 </style>
 </head>
 <body>
 
 <div id="kt-splash" aria-hidden="true">
-  <img src="icons/icon-512.png" alt="" width="128" height="128">
-  <div class="kt-splash-name">KT Cloud Mining</div>
+  <div class="kt-splash-logo"><img src="icons/kt-splash-logo.png" alt="" width="92" height="53"></div>
+  <p class="kt-splash-name">KT Cloud Mining</p>
 </div>
 <script>
 (function(){
