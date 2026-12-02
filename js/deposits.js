@@ -63,6 +63,8 @@ function loadDeposits(){
 
                     method: formatDepositMethodLabel(row.method, row.network),
 
+                    rawMethod: row.method,
+
                     transaction: row.transaction_ref || "—",
 
                     amount: "M " + Number(row.amount_zar).toLocaleString("en-US"),
@@ -672,6 +674,19 @@ function openDepositReview(id){
         method.textContent =
             deposit.method;
 
+    }
+
+    // LINKED DETAIL (wallet address / mobile number / account number the user linked)
+    const dLinked = document.getElementById("dreview-linked");
+    const dLinkedLabel = document.getElementById("dreview-linked-label");
+    if(dLinked){
+        if(dLinkedLabel) dLinkedLabel.textContent = KTNetwork.linkedLabel(deposit.rawMethod);
+        dLinked.textContent = "Loading...";
+        const linkedWanted = id;
+        KTNetwork.loadLinked(deposit.userId, deposit.rawMethod, function(text){
+            if(window.__dReviewOpenId !== linkedWanted) return;   // another request was opened meanwhile
+            dLinked.textContent = text;
+        });
     }
 
 

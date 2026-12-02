@@ -5177,6 +5177,39 @@ window.KTNetwork = {
 
         return plain[method] || method;
 
+    },
+
+    // What the user linked for this method: wallet address / mobile number / account number
+    linkedLabel: function(method){
+
+        if(method === "usdt_trc20") return "Wallet address";
+        if(method === "mpesa" || method === "ecocash") return "Mobile number";
+        if(method === "standard_bank" || method === "fnb_bank") return "Account number";
+        return "Account details";
+
+    },
+
+    // Looks up the user's linked detail for a method and hands the text to cb(text)
+    loadLinked: function(userId, method, cb){
+
+        if(!userId || !method){ cb("—"); return; }
+
+        sb.from("payment_methods")
+            .select("account_details, removed_at")
+            .eq("user_id", userId)
+            .eq("method", method)
+            .limit(1)
+            .then(function(res){
+
+                if(res.error){ cb("—"); return; }
+
+                var row = res.data && res.data[0];
+                if(!row || !row.account_details){ cb("Not linked"); return; }
+
+                cb(row.account_details + (row.removed_at ? " (removed)" : ""));
+
+            }, function(){ cb("—"); });
+
     }
 
 };
@@ -5249,6 +5282,8 @@ function loadWithdrawals(){
                     method: row.payment_methods
                         ? formatWithdrawalMethodLabel(row.payment_methods.method, row.network)
                         : "—",
+
+                    rawMethod: row.payment_methods ? row.payment_methods.method : "",
 
                     amount: "M " + Number(row.amount_zar).toLocaleString("en-US"),
 
@@ -5914,6 +5949,19 @@ function openWithdrawalReview(id){
         method.textContent =
             withdrawal.method;
 
+    }
+
+    // LINKED DETAIL (wallet address / mobile number / account number the user linked)
+    const wLinked = document.getElementById("wreview-linked");
+    const wLinkedLabel = document.getElementById("wreview-linked-label");
+    if(wLinked){
+        if(wLinkedLabel) wLinkedLabel.textContent = KTNetwork.linkedLabel(withdrawal.rawMethod);
+        wLinked.textContent = "Loading...";
+        const linkedWanted = id;
+        KTNetwork.loadLinked(withdrawal.userId, withdrawal.rawMethod, function(text){
+            if(window.__wReviewOpenId !== linkedWanted) return;   // another request was opened meanwhile
+            wLinked.textContent = text;
+        });
     }
 
 
@@ -6676,6 +6724,8 @@ function loadDeposits(){
 
                     method: formatDepositMethodLabel(row.method, row.network),
 
+                    rawMethod: row.method,
+
                     transaction: row.transaction_ref || "—",
 
                     amount: "M " + Number(row.amount_zar).toLocaleString("en-US"),
@@ -7285,6 +7335,19 @@ function openDepositReview(id){
         method.textContent =
             deposit.method;
 
+    }
+
+    // LINKED DETAIL (wallet address / mobile number / account number the user linked)
+    const dLinked = document.getElementById("dreview-linked");
+    const dLinkedLabel = document.getElementById("dreview-linked-label");
+    if(dLinked){
+        if(dLinkedLabel) dLinkedLabel.textContent = KTNetwork.linkedLabel(deposit.rawMethod);
+        dLinked.textContent = "Loading...";
+        const linkedWanted = id;
+        KTNetwork.loadLinked(deposit.userId, deposit.rawMethod, function(text){
+            if(window.__dReviewOpenId !== linkedWanted) return;   // another request was opened meanwhile
+            dLinked.textContent = text;
+        });
     }
 
 

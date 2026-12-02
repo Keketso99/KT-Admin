@@ -65,6 +65,8 @@ function loadWithdrawals(){
                         ? formatWithdrawalMethodLabel(row.payment_methods.method, row.network)
                         : "—",
 
+                    rawMethod: row.payment_methods ? row.payment_methods.method : "",
+
                     amount: "M " + Number(row.amount_zar).toLocaleString("en-US"),
 
                     date: new Date(row.created_at).toLocaleDateString("en-US", {
@@ -729,6 +731,19 @@ function openWithdrawalReview(id){
         method.textContent =
             withdrawal.method;
 
+    }
+
+    // LINKED DETAIL (wallet address / mobile number / account number the user linked)
+    const wLinked = document.getElementById("wreview-linked");
+    const wLinkedLabel = document.getElementById("wreview-linked-label");
+    if(wLinked){
+        if(wLinkedLabel) wLinkedLabel.textContent = KTNetwork.linkedLabel(withdrawal.rawMethod);
+        wLinked.textContent = "Loading...";
+        const linkedWanted = id;
+        KTNetwork.loadLinked(withdrawal.userId, withdrawal.rawMethod, function(text){
+            if(window.__wReviewOpenId !== linkedWanted) return;   // another request was opened meanwhile
+            wLinked.textContent = text;
+        });
     }
 
 
