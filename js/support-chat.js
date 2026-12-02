@@ -31,6 +31,8 @@ const CHAT_LONG_PRESS_DURATION = 500;
 const CHAT_LONG_PRESS_MOVE_TOLERANCE = 10;
 
 let supportChatUsers = [];
+let supportChatUsersLoading = false;
+let supportChatUsersLoadId = 0;
 let individualChats = [];
 
 let currentChat = null;
@@ -3055,13 +3057,22 @@ function openNewChatModal() {
 
     if (input) input.value = "";
 
+    // Show a loader (not "No users found") until the list has arrived.
+    const loadId = ++supportChatUsersLoadId;
+    supportChatUsersLoading = true;
+    renderAvailableUsers("");
+
     // Users only (admins are excluded) — an admin cannot chat with an admin.
     sb.rpc("admin_list_users")
         .then(function (res) {
 
+            if (loadId !== supportChatUsersLoadId) return;
+            supportChatUsersLoading = false;
+
             if (res.error) {
                 console.error("Failed to load users:", res.error);
                 KTUI.notify("Failed to load users: " + res.error.message);
+                renderAvailableUsers("");
                 return;
             }
 
@@ -3069,6 +3080,13 @@ function openNewChatModal() {
                 return { id: row.id, name: fullNameOf(row), phone: row.phone };
             }).sort(function (a, b) { return a.name.localeCompare(b.name); });
 
+            renderAvailableUsers("");
+
+        }, function (err) {
+
+            if (loadId !== supportChatUsersLoadId) return;
+            supportChatUsersLoading = false;
+            console.error("Failed to load users:", err);
             renderAvailableUsers("");
 
         });
@@ -3088,6 +3106,11 @@ function renderAvailableUsers(query) {
 
     const container = supportChatElement("availableUsers");
     if (!container) return;
+
+    if (supportChatUsersLoading) {
+        container.innerHTML = '<div class="chat-list-loading" role="status" aria-label="Loading users"><div class="chat-loading-spinner"></div></div>';
+        return;
+    }
 
     const search = (query || "").trim().toLowerCase();
 
