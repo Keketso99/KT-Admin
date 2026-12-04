@@ -5261,7 +5261,7 @@ function loadWithdrawals(){
     KTNetwork.listWithSnapshot(
         "withdrawals",
         "id, user_id, amount_zar, status, created_at, network, profiles(username, surname, phone, email), payment_methods(method)",
-        "account_details"
+        "account_details, plan_name, plan_recorded"
     )
 
         .then(({ data, error }) => {
@@ -5302,6 +5302,10 @@ function loadWithdrawals(){
 
                     // saved when the withdrawal was made - never changes afterwards
                     accountDetails: row.account_details || "",
+
+                    planName: row.plan_name || "",
+
+                    planRecorded: row.plan_recorded === true,
 
                     amount: "M " + Number(row.amount_zar).toLocaleString("en-US"),
 
@@ -5929,24 +5933,11 @@ function openWithdrawalReview(id){
             });
     }
 
-    // MINING PLAN: the user's current active plan (looked up when the modal opens)
+    // MINING PLAN: the plan the user had when THIS withdrawal was made (saved with the record).
+    // "No plan" = the user had no active plan at that time. "—" = not recorded.
     const rPlan = document.getElementById("review-plan");
     if(rPlan){
-        rPlan.textContent = "Loading...";
-        const wantedId = id;
-        sb.from("mining_subscriptions")
-            .select("started_at, plans(name)")
-            .eq("user_id", withdrawal.userId)
-            .eq("status", "active")
-            .order("started_at", { ascending: false })
-            .limit(1)
-            .then(function(res){
-                if(window.__wReviewOpenId !== wantedId) return;   // another request was opened meanwhile
-                const row = res && res.data && res.data[0];
-                rPlan.textContent = res.error ? "—" : (row && row.plans && row.plans.name ? row.plans.name : "No active plan");
-            }, function(){
-                if(window.__wReviewOpenId === wantedId) rPlan.textContent = "—";
-            });
+        rPlan.textContent = withdrawal.planRecorded ? (withdrawal.planName || "No plan") : "—";
     }
 
 
