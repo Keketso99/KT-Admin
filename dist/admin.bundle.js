@@ -5189,6 +5189,19 @@ window.KTNetwork = {
 
     },
 
+    // Lists a table (newest first) including the saved-at-creation detail columns.
+    // If those columns do not exist yet (SQL not run), falls back to the old column list.
+    listWithSnapshot: function(table, baseCols, snapCols){
+
+        function q(cols){ return sb.from(table).select(cols).order("created_at", { ascending: false }); }
+
+        return q(baseCols + ", " + snapCols).then(function(res){
+            if(res && res.error){ return q(baseCols); }
+            return res;
+        });
+
+    },
+
     // Looks up the user's linked detail for a method and hands the text to cb(text)
     loadLinked: function(userId, method, cb){
 
@@ -5245,9 +5258,11 @@ function formatWithdrawalMethodLabel(method, network){
 
 function loadWithdrawals(){
 
-    sb.from("withdrawals")
-        .select("id, user_id, amount_zar, status, created_at, network, profiles(username, surname, phone, email), payment_methods(method)")
-        .order("created_at", { ascending: false })
+    KTNetwork.listWithSnapshot(
+        "withdrawals",
+        "id, user_id, amount_zar, status, created_at, network, profiles(username, surname, phone, email), payment_methods(method)",
+        "account_details"
+    )
 
         .then(({ data, error }) => {
 
@@ -5284,6 +5299,9 @@ function loadWithdrawals(){
                         : "—",
 
                     rawMethod: row.payment_methods ? row.payment_methods.method : "",
+
+                    // saved when the withdrawal was made - never changes afterwards
+                    accountDetails: row.account_details || "",
 
                     amount: "M " + Number(row.amount_zar).toLocaleString("en-US"),
 
@@ -5956,12 +5974,7 @@ function openWithdrawalReview(id){
     const wLinkedLabel = document.getElementById("wreview-linked-label");
     if(wLinked){
         if(wLinkedLabel) wLinkedLabel.textContent = KTNetwork.linkedLabel(withdrawal.rawMethod);
-        wLinked.textContent = "Loading...";
-        const linkedWanted = id;
-        KTNetwork.loadLinked(withdrawal.userId, withdrawal.rawMethod, function(text){
-            if(window.__wReviewOpenId !== linkedWanted) return;   // another request was opened meanwhile
-            wLinked.textContent = text;
-        });
+        wLinked.textContent = withdrawal.accountDetails || "—";
     }
 
 
@@ -6688,9 +6701,11 @@ function formatDepositMethodLabel(method, network){
 
 function loadDeposits(){
 
-    sb.from("deposits")
-        .select("id, user_id, amount_zar, method, network, transaction_ref, proof_url, status, created_at, profiles(username, surname, phone, email)")
-        .order("created_at", { ascending: false })
+    KTNetwork.listWithSnapshot(
+        "deposits",
+        "id, user_id, amount_zar, method, network, transaction_ref, proof_url, status, created_at, profiles(username, surname, phone, email)",
+        "paid_to_title, paid_to_details, sender_details"
+    )
 
         .then(({ data, error }) => {
 
@@ -6725,6 +6740,12 @@ function loadDeposits(){
                     method: formatDepositMethodLabel(row.method, row.network),
 
                     rawMethod: row.method,
+
+                    // saved when the deposit was made - never changes afterwards
+                    paidTo: ((row.paid_to_title || "") && (row.paid_to_details || "") && row.paid_to_title !== row.paid_to_details
+                        ? row.paid_to_title + "\n" : "") + (row.paid_to_details || ""),
+
+                    senderDetails: row.sender_details || "",
 
                     transaction: row.transaction_ref || "—",
 
@@ -7342,13 +7363,12 @@ function openDepositReview(id){
     const dLinkedLabel = document.getElementById("dreview-linked-label");
     if(dLinked){
         if(dLinkedLabel) dLinkedLabel.textContent = KTNetwork.linkedLabel(deposit.rawMethod);
-        dLinked.textContent = "Loading...";
-        const linkedWanted = id;
-        KTNetwork.loadLinked(deposit.userId, deposit.rawMethod, function(text){
-            if(window.__dReviewOpenId !== linkedWanted) return;   // another request was opened meanwhile
-            dLinked.textContent = text;
-        });
+        dLinked.textContent = deposit.senderDetails || "—";
     }
+
+    // PAID TO: the company payment details shown to the user when this deposit was made
+    const dPaidTo = document.getElementById("dreview-paidto");
+    if(dPaidTo) dPaidTo.textContent = deposit.paidTo || "—";
 
 
 

@@ -33,6 +33,19 @@ window.KTNetwork = {
 
     },
 
+    // Lists a table (newest first) including the saved-at-creation detail columns.
+    // If those columns do not exist yet (SQL not run), falls back to the old column list.
+    listWithSnapshot: function(table, baseCols, snapCols){
+
+        function q(cols){ return sb.from(table).select(cols).order("created_at", { ascending: false }); }
+
+        return q(baseCols + ", " + snapCols).then(function(res){
+            if(res && res.error){ return q(baseCols); }
+            return res;
+        });
+
+    },
+
     // Looks up the user's linked detail for a method and hands the text to cb(text)
     loadLinked: function(userId, method, cb){
 

@@ -387,4 +387,5 @@
 
 
 /* Linked wallet address / number / account number in the review modals: wrap long values */
-#dreview-linked,#wreview-linked{ word-break:break-all; overflow-wrap:anywhere; }
+#dreview-linked,#wreview-linked,#dreview-paidto{ word-break:break-all; overflow-wrap:anywhere; }
+#dreview-paidto{ white-space:pre-line; }

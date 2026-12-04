@@ -27,9 +27,11 @@ function formatWithdrawalMethodLabel(method, network){
 
 function loadWithdrawals(){
 
-    sb.from("withdrawals")
-        .select("id, user_id, amount_zar, status, created_at, network, profiles(username, surname, phone, email), payment_methods(method)")
-        .order("created_at", { ascending: false })
+    KTNetwork.listWithSnapshot(
+        "withdrawals",
+        "id, user_id, amount_zar, status, created_at, network, profiles(username, surname, phone, email), payment_methods(method)",
+        "account_details"
+    )
 
         .then(({ data, error }) => {
 
@@ -66,6 +68,9 @@ function loadWithdrawals(){
                         : "—",
 
                     rawMethod: row.payment_methods ? row.payment_methods.method : "",
+
+                    // saved when the withdrawal was made - never changes afterwards
+                    accountDetails: row.account_details || "",
 
                     amount: "M " + Number(row.amount_zar).toLocaleString("en-US"),
 
@@ -738,12 +743,7 @@ function openWithdrawalReview(id){
     const wLinkedLabel = document.getElementById("wreview-linked-label");
     if(wLinked){
         if(wLinkedLabel) wLinkedLabel.textContent = KTNetwork.linkedLabel(withdrawal.rawMethod);
-        wLinked.textContent = "Loading...";
-        const linkedWanted = id;
-        KTNetwork.loadLinked(withdrawal.userId, withdrawal.rawMethod, function(text){
-            if(window.__wReviewOpenId !== linkedWanted) return;   // another request was opened meanwhile
-            wLinked.textContent = text;
-        });
+        wLinked.textContent = withdrawal.accountDetails || "—";
     }
 
 
