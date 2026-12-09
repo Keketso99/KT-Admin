@@ -42,7 +42,8 @@
         root = el;
         api = helpers;
         M = { page: "deposits", rows: [], hasMore: false, selecting: false, picked: {}, loading: false, last: null,
-              dash: { kind: null, totals: null, total: null, rows: null, err: null, busy: false } };
+              dash: { kind: null, totals: null, total: null, rows: null, err: null, busy: false },
+              ref: { total: null, rows: null, err: null } };
         paintShell();
         bind();
         loadList(true);
@@ -59,15 +60,16 @@
     }
 
     function paintTabs(){
-        $("#mdTabs").innerHTML = PAGES.concat([{ k: "dashboard", label: "Dashboard" }]).map(function(p){
+        $("#mdTabs").innerHTML = PAGES.concat([{ k: "dashboard", label: "Dashboard" }, { k: "referral", label: "Referral" }]).map(function(p){
             return '<button type="button" class="md-tab' + (p.k === M.page ? ' on' : '') + '" data-md="tab" data-k="' + p.k + '">' + p.label + '</button>';
         }).join("");
     }
 
     function paintBody(){
         var intro = $("#mdIntro");
-        if(intro) intro.style.display = M.page === "dashboard" ? "none" : "";
+        if(intro) intro.style.display = (M.page === "dashboard" || M.page === "referral") ? "none" : "";
         if(M.page === "dashboard"){ paintDash(); return; }
+        if(M.page === "referral"){ paintRef(); return; }
         var p = page();
         $("#mdBody").innerHTML =
             '<div class="kt-set-card">' +
@@ -221,10 +223,12 @@
             M.page = t.getAttribute("data-k");
             paintTabs(); paintBody();
             if(M.page === "dashboard"){ M.selecting = false; M.picked = {}; loadDash(); }
+            else if(M.page === "referral"){ M.selecting = false; M.picked = {}; loadRef(); }
             else loadList(true);
         }
         else if(act === "dkind"){ M.dash.kind = t.getAttribute("data-k"); M.dash.rows = null; M.dash.err = null; paintDash(); loadDash(); }
         else if(act === "dded"){ deductDash(t); }
+        else if(act === "rded"){ deductRef(t); }
         else if(act === "days"){ var i = $("#mdDays"); if(i) i.value = t.getAttribute("data-d"); }
         else if(act === "bydays"){ deleteByDays(t); }
         else if(act === "more"){ loadList(false); }
@@ -337,6 +341,79 @@
             if(!ok) return;
             KTUI.success("Dashboard total " + nm + " reduced by " + api.rand(M.dedResult.amount) + ".");
             if(M.page === "dashboard" && M.dash.kind === kind) loadDash();
+        });
+    }
+
+
+    // -------------------------------------------------------
+    // REFERRAL (reduce the "Total distributed" number in Settings > Referrals)
+    // -------------------------------------------------------
+    function paintRef(){
+        var R = M.ref;
+        var h = '<div class="kt-set-card muted"><p class="kt-set-hint" style="margin:0">Reduce the <b>Total distributed</b> number shown in Settings &gt; Referrals by an amount. ' +
+            'Only that number changes. Referral rewards, wallets, transactions and referral counts are not touched. A reduction cannot be undone.</p></div>' +
+            '<div class="kt-set-card">' +
+                '<h3><i class="fa-solid fa-minus-circle"></i> Reduce total referral distributed</h3>' +
+                '<p class="kt-set-hint" style="margin:0 0 6px">Current total distributed: <b>' + (R.total === null ? '...' : api.esc(api.rand(R.total))) + '</b></p>' +
+                '<label>Amount to deduct</label>' +
+                '<input class="kt-set-input" id="mdRefAmt" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00">' +
+                '<p class="kt-set-hint" style="margin:6px 0 10px">It must be more than 0 and cannot be more than the current total.</p>' +
+                (R.err ? '<p class="kt-set-error">' + api.esc(R.err) + '</p>' : '') +
+                '<button class="kt-set-btn danger" id="mdRefBtn" data-md="rded"' + (R.total === null ? ' disabled' : '') + '><i class="fa-solid fa-minus"></i> Check and deduct</button>' +
+            '</div>' +
+            '<div class="kt-set-card"><h3><i class="fa-solid fa-clock-rotate-left"></i> History</h3><div>' + refHistory() + '</div></div>';
+        $("#mdBody").innerHTML = h;
+        var b = $("#mdBar"); if(b) b.innerHTML = '';
+    }
+
+    function refHistory(){
+        var R = M.ref;
+        if(R.rows === null) return '<div class="kt-set-empty"><i class="fa-solid fa-spinner fa-spin"></i><p>Loading...</p></div>';
+        if(!R.rows.length) return '<div class="kt-set-empty"><i class="fa-regular fa-folder-open"></i><p>No deductions yet.</p></div>';
+        return R.rows.map(function(r){
+            return '<div class="md-row" style="cursor:default">' +
+                '<span class="md-main"><b style="text-transform:none">- ' + api.esc(api.rand(r.amount)) + '</b>' +
+                '<small>' + api.esc(api.rand(r.total_before)) + ' to ' + api.esc(api.rand(r.total_after)) + '</small>' +
+                '<small>' + api.esc(r.admin_name || 'Admin') + ' · ' + api.esc(api.dt(r.created_at)) + '</small></span>' +
+            '</div>';
+        }).join("");
+    }
+
+    function loadRef(){
+        var R = M.ref;
+        R.total = null; R.rows = null; R.err = null; paintRef();
+        api.guarded("admin_referral_deductions").then(function(d){
+            if(M.page !== "referral") return;
+            R.total = Number(d.total) || 0; R.rows = d.rows || []; R.err = null; paintRef();
+        }).catch(function(e){
+            if(M.page !== "referral") return;
+            R.rows = []; R.total = null; R.err = e.message; paintRef();
+        });
+    }
+
+    function deductRef(btn){
+        if(window.KTPerm && !KTPerm.require("reduce the referral total")) return;
+        var R = M.ref;
+        if(R.total === null) return;
+        var inp = $("#mdRefAmt");
+        var amt = Math.round(parseFloat(inp && inp.value) * 100) / 100;
+        if(!(amt > 0)){ KTUI.warning("Enter an amount bigger than 0."); return; }
+        if(amt > R.total){ KTUI.warning("The amount cannot be more than the current total (" + api.rand(R.total) + ")."); return; }
+        var msg = "Reduce the total referral distributed?\n\nCurrent total: " + api.rand(R.total) +
+            "\nDeduct: " + api.rand(amt) + "\nNew total: " + api.rand(Math.round((R.total - amt) * 100) / 100) +
+            "\n\nOnly the Total distributed number changes. This cannot be undone.";
+        var result = null;
+        KTUI.confirm(msg, {
+            title: "Reduce referral total", danger: true, confirmText: "Deduct", busyText: "Deducting...",
+            run: function(){
+                return api.guarded("admin_referral_deduct", { p_amount: amt }).then(function(res){
+                    result = res; return null;
+                }, function(e){ return e.message; });
+            }
+        }).then(function(ok){
+            if(!ok) return;
+            KTUI.success("Referral total reduced by " + api.rand(result.amount) + ".");
+            if(M.page === "referral") loadRef();
         });
     }
 
