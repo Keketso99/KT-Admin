@@ -43,7 +43,7 @@
         api = helpers;
         M = { page: "deposits", rows: [], hasMore: false, selecting: false, picked: {}, loading: false, last: null,
               dash: { kind: null, totals: null, total: null, rows: null, err: null, busy: false },
-              ref: { total: null, rows: null, err: null } };
+              ref: { kind: "total", total: null, rows: null, err: null } };
         paintShell();
         bind();
         loadList(true);
@@ -229,6 +229,7 @@
         else if(act === "dkind"){ M.dash.kind = t.getAttribute("data-k"); M.dash.rows = null; M.dash.err = null; paintDash(); loadDash(); }
         else if(act === "dded"){ deductDash(t); }
         else if(act === "rded"){ deductRef(t); }
+        else if(act === "rkind"){ M.ref.kind = t.getAttribute("data-k"); loadRef(); }
         else if(act === "days"){ var i = $("#mdDays"); if(i) i.value = t.getAttribute("data-d"); }
         else if(act === "bydays"){ deleteByDays(t); }
         else if(act === "more"){ loadList(false); }
@@ -349,15 +350,20 @@
     // REFERRAL (reduce the "Total distributed" number in Settings > Referrals)
     // -------------------------------------------------------
     function paintRef(){
-        var R = M.ref;
-        var h = '<div class="kt-set-card muted"><p class="kt-set-hint" style="margin:0">Reduce the <b>Total distributed</b> number shown in Settings &gt; Referrals by an amount. ' +
-            'Only that number changes. Referral rewards, wallets, transactions and referral counts are not touched. A reduction cannot be undone.</p></div>' +
+        var R = M.ref, cnt = R.kind === "count";
+        var cur = R.total === null ? '...' : api.esc(cnt ? R.total.toLocaleString("en-US") : api.rand(R.total));
+        var h = '<div class="kt-set-card muted"><p class="kt-set-hint" style="margin:0">Reduce the <b>Total distributed</b> amount or the <b>Rewards paid</b> number shown in Settings &gt; Referrals. ' +
+            'Only that number changes. Referral rewards, wallets, transactions and referrals are not touched. A reduction cannot be undone.</p></div>' +
+            '<div class="md-tabs">' +
+                '<button type="button" class="md-tab' + (!cnt ? ' on' : '') + '" data-md="rkind" data-k="total">Total distributed</button>' +
+                '<button type="button" class="md-tab' + (cnt ? ' on' : '') + '" data-md="rkind" data-k="count">Rewards paid</button>' +
+            '</div>' +
             '<div class="kt-set-card">' +
-                '<h3><i class="fa-solid fa-minus-circle"></i> Reduce total referral distributed</h3>' +
-                '<p class="kt-set-hint" style="margin:0 0 6px">Current total distributed: <b>' + (R.total === null ? '...' : api.esc(api.rand(R.total))) + '</b></p>' +
-                '<label>Amount to deduct</label>' +
-                '<input class="kt-set-input" id="mdRefAmt" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00">' +
-                '<p class="kt-set-hint" style="margin:6px 0 10px">It must be more than 0 and cannot be more than the current total.</p>' +
+                '<h3><i class="fa-solid fa-minus-circle"></i> ' + (cnt ? 'Reduce rewards paid' : 'Reduce total referral distributed') + '</h3>' +
+                '<p class="kt-set-hint" style="margin:0 0 6px">' + (cnt ? 'Current rewards paid: ' : 'Current total distributed: ') + '<b>' + cur + '</b></p>' +
+                '<label>' + (cnt ? 'Number to deduct' : 'Amount to deduct') + '</label>' +
+                '<input class="kt-set-input" id="mdRefAmt" type="number" min="' + (cnt ? '1' : '0.01') + '" step="' + (cnt ? '1' : '0.01') + '" inputmode="' + (cnt ? 'numeric' : 'decimal') + '" placeholder="' + (cnt ? '0' : '0.00') + '">' +
+                '<p class="kt-set-hint" style="margin:6px 0 10px">' + (cnt ? 'It must be a whole number more than 0 and cannot be more than the current number.' : 'It must be more than 0 and cannot be more than the current total.') + '</p>' +
                 (R.err ? '<p class="kt-set-error">' + api.esc(R.err) + '</p>' : '') +
                 '<button class="kt-set-btn danger" id="mdRefBtn" data-md="rded"' + (R.total === null ? ' disabled' : '') + '><i class="fa-solid fa-minus"></i> Check and deduct</button>' +
             '</div>' +
@@ -372,8 +378,8 @@
         if(!R.rows.length) return '<div class="kt-set-empty"><i class="fa-regular fa-folder-open"></i><p>No deductions yet.</p></div>';
         return R.rows.map(function(r){
             return '<div class="md-row" style="cursor:default">' +
-                '<span class="md-main"><b style="text-transform:none">- ' + api.esc(api.rand(r.amount)) + '</b>' +
-                '<small>' + api.esc(api.rand(r.total_before)) + ' to ' + api.esc(api.rand(r.total_after)) + '</small>' +
+                '<span class="md-main"><b style="text-transform:none">- ' + api.esc(R.kind === "count" ? String(r.amount) : api.rand(r.amount)) + '</b>' +
+                '<small>' + api.esc(R.kind === "count" ? r.count_before + " to " + r.count_after : api.rand(r.total_before) + " to " + api.rand(r.total_after)) + '</small>' +
                 '<small>' + api.esc(r.admin_name || 'Admin') + ' · ' + api.esc(api.dt(r.created_at)) + '</small></span>' +
             '</div>';
         }).join("");
@@ -381,38 +387,43 @@
 
     function loadRef(){
         var R = M.ref;
+        var kind = R.kind;
         R.total = null; R.rows = null; R.err = null; paintRef();
-        api.guarded("admin_referral_deductions").then(function(d){
-            if(M.page !== "referral") return;
+        api.guarded(kind === "count" ? "admin_referral_count_deductions" : "admin_referral_deductions").then(function(d){
+            if(M.page !== "referral" || R.kind !== kind) return;
             R.total = Number(d.total) || 0; R.rows = d.rows || []; R.err = null; paintRef();
         }).catch(function(e){
-            if(M.page !== "referral") return;
+            if(M.page !== "referral" || R.kind !== kind) return;
             R.rows = []; R.total = null; R.err = e.message; paintRef();
         });
     }
 
     function deductRef(btn){
         if(window.KTPerm && !KTPerm.require("reduce the referral total")) return;
-        var R = M.ref;
+        var R = M.ref, cnt = R.kind === "count";
         if(R.total === null) return;
         var inp = $("#mdRefAmt");
-        var amt = Math.round(parseFloat(inp && inp.value) * 100) / 100;
+        var raw = parseFloat(inp && inp.value);
+        var amt = cnt ? raw : Math.round(raw * 100) / 100;
+        var fmt = function(n){ return cnt ? Number(n).toLocaleString("en-US") : api.rand(n); };
+        if(cnt && !(amt >= 1 && amt === Math.floor(amt))){ KTUI.warning("Enter a whole number bigger than 0."); return; }
         if(!(amt > 0)){ KTUI.warning("Enter an amount bigger than 0."); return; }
-        if(amt > R.total){ KTUI.warning("The amount cannot be more than the current total (" + api.rand(R.total) + ")."); return; }
-        var msg = "Reduce the total referral distributed?\n\nCurrent total: " + api.rand(R.total) +
-            "\nDeduct: " + api.rand(amt) + "\nNew total: " + api.rand(Math.round((R.total - amt) * 100) / 100) +
-            "\n\nOnly the Total distributed number changes. This cannot be undone.";
+        if(amt > R.total){ KTUI.warning("The number cannot be more than the current " + (cnt ? "Rewards paid" : "total") + " (" + fmt(R.total) + ")."); return; }
+        var label = cnt ? "Rewards paid" : "Total distributed";
+        var msg = "Reduce " + label + "?\n\nCurrent: " + fmt(R.total) +
+            "\nDeduct: " + fmt(amt) + "\nNew: " + fmt(Math.round((R.total - amt) * 100) / 100) +
+            "\n\nOnly the " + label + " number changes. This cannot be undone.";
         var result = null;
         KTUI.confirm(msg, {
-            title: "Reduce referral total", danger: true, confirmText: "Deduct", busyText: "Deducting...",
+            title: "Reduce " + label, danger: true, confirmText: "Deduct", busyText: "Deducting...",
             run: function(){
-                return api.guarded("admin_referral_deduct", { p_amount: amt }).then(function(res){
+                return api.guarded(cnt ? "admin_referral_count_deduct" : "admin_referral_deduct", { p_amount: amt }).then(function(res){
                     result = res; return null;
                 }, function(e){ return e.message; });
             }
         }).then(function(ok){
             if(!ok) return;
-            KTUI.success("Referral total reduced by " + api.rand(result.amount) + ".");
+            KTUI.success(label + " reduced by " + fmt(result.amount) + ".");
             if(M.page === "referral") loadRef();
         });
     }
