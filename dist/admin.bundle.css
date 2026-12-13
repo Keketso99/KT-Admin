@@ -5372,6 +5372,14 @@ button{
 .vp-warn{font-size:12.5px;text-align:left}
 .vp-note{margin:10px 0 0;text-align:left}
 
+/* Payment Methods modal */
+.pm-row{ padding:12px 12px; border:1px solid #eef0f3; border-radius:12px; margin-bottom:10px; background:#fff; }
+.pm-name{ font-weight:700; font-size:14px; color:#111827; }
+.pm-cap{ font-size:12px; color:#64748b; margin-top:2px; }
+.pm-val{ font-size:14px; font-weight:600; color:#0f2a55; margin-top:6px; word-break:break-all; overflow-wrap:anywhere; }
+.pm-row.none .pm-val{ color:#94a3b8; font-weight:600; }
+.pm-empty{ padding:24px 10px; text-align:center; color:#64748b; font-size:14px; }
+
 
 /* ===== css/verification.css ===== */
 /* =================================

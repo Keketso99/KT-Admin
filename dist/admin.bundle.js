@@ -13033,6 +13033,105 @@ if(withdrawBtn){
     }
 
     // ===============================
+    // PAYMENT METHODS (what this user has linked now - read only, updates live)
+    // Reads payment_methods. A method the user removed (removed_at set) or never linked shows "None".
+    // ===============================
+
+    const pmBtn = document.querySelector(".payment-methods-btn");
+    const pmModal = document.getElementById("pmModal");
+
+    if(pmBtn && pmModal){
+
+        const pmBody = document.getElementById("pmBody");
+        const pmUserEl = document.getElementById("pmUser");
+        const PM_ORDER = ["usdt_trc20", "mpesa", "ecocash", "standard_bank", "fnb_bank"];
+
+        let pmUserId = null, pmToken = 0, pmChannel = null, pmPoll = null, pmTimer = null;
+
+        function pmEsc(v){
+            return String(v == null ? "" : v)
+                .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        function pmPaint(rows, failed){
+            if(failed){
+                pmBody.innerHTML = '<div class="pm-empty">Could not load payment methods. Please try again.</div>';
+                return;
+            }
+            const byMethod = {};
+            (rows || []).forEach(function(r){ byMethod[r.method] = r; });
+            pmBody.innerHTML = PM_ORDER.map(function(m){
+                const r = byMethod[m];
+                const linked = !!(r && !r.removed_at && String(r.account_details || "").trim());
+                return '<div class="pm-row' + (linked ? '' : ' none') + '">' +
+                    '<div class="pm-name">' + pmEsc(KTNetwork.label(m, r && r.network)) + '</div>' +
+                    '<div class="pm-cap">' + pmEsc(KTNetwork.linkedLabel(m)) + '</div>' +
+                    '<div class="pm-val">' + (linked ? pmEsc(r.account_details) : 'None') + '</div>' +
+                '</div>';
+            }).join("");
+        }
+
+        function pmLoad(quiet){
+            const uid = pmUserId, token = ++pmToken;
+            if(!uid) return;
+            if(!quiet) pmBody.innerHTML = '<div class="pm-empty">Loading...</div>';
+            sb.from("payment_methods")
+                .select("method, account_details, network, removed_at")
+                .eq("user_id", uid)
+                .then(function(res){
+                    if(token !== pmToken || uid !== pmUserId || pmModal.style.display === "none") return;
+                    if(res.error){ if(!quiet) pmPaint(null, true); return; }
+                    pmPaint(res.data || [], false);
+                }, function(){
+                    if(token !== pmToken || uid !== pmUserId) return;
+                    if(!quiet) pmPaint(null, true);
+                });
+        }
+
+        function pmLiveStart(){
+            pmLiveStop();
+            const uid = pmUserId;
+            try{
+                pmChannel = sb.channel("pm-" + uid + "-" + Date.now())
+                    .on("postgres_changes", { event: "*", schema: "public", table: "payment_methods", filter: "user_id=eq." + uid }, function(){
+                        clearTimeout(pmTimer);
+                        pmTimer = setTimeout(function(){ pmLoad(true); }, 250);
+                    })
+                    .subscribe();
+            }catch(e){ pmChannel = null; }
+            // safety net in case the live connection drops
+            pmPoll = setInterval(function(){ if(!document.hidden) pmLoad(true); }, 12000);
+        }
+
+        function pmLiveStop(){
+            clearTimeout(pmTimer);
+            if(pmPoll){ clearInterval(pmPoll); pmPoll = null; }
+            if(pmChannel){ try{ sb.removeChannel(pmChannel); }catch(e){} pmChannel = null; }
+        }
+
+        function pmClose(){
+            pmToken++;
+            pmLiveStop();
+            pmModal.style.display = "none";
+            pmUserId = null;
+        }
+
+        pmBtn.onclick = function(){
+            if(!currentRow) return;
+            pmUserId = currentRow.dataset.userid;
+            pmUserEl.textContent = (currentRow.querySelector("h4") || {}).textContent || "User";
+            pmModal.style.display = "flex";
+            pmLoad(false);
+            pmLiveStart();
+        };
+
+        document.getElementById("pmClose").onclick = pmClose;
+        pmModal.addEventListener("click", function(e){ if(e.target === pmModal) pmClose(); });
+
+    }
+
+    // ===============================
     // FULL RECORDS (real - admin_user_full_records / admin_user_record_details)
     // Every record that added money to / took money from this user's balance, with a View button
     // for the full details of one record. Read only: nothing here changes any data.
@@ -25085,6 +25184,8 @@ var KT_MANUAL_TOPICS = [
       a: "To lower the Dashboard totals by an amount:\n1. Open Settings, enter the settings password, tap Manual delete, then the Dashboard button.\n2. Choose Total withdrawals or Total deposits.\n3. Enter the amount to deduct. It must be more than 0 and cannot be more than the current total.\n4. Tap Check and deduct and confirm.\nOnly the Dashboard number changes. Deposits, withdrawals, transactions and wallets stay as they are. It cannot be undone, but every deduction is kept in the History list of that section and in the activity log. Later approved deposits and withdrawals still add to the total." },
     { k: [["reduce","referral"],["lower","referral"],["deduct","referral"],["referral","total"],["referral","distributed"],["total","distributed"],["referral","amount"],["rewards","paid"],["reduce","rewards"],["lower","rewards"],["referral","number"]],
       a: "To lower the Total distributed number in Settings > Referrals:\n1. Open Settings, enter the settings password, tap Manual delete, then the Referral button.\n2. Enter the amount to deduct. It must be more than 0 and cannot be more than the current total.\n3. Tap Check and deduct and confirm.\nChoose Total distributed (the amount) or Rewards paid (the count, whole numbers only) with the two buttons at the top.\nOnly that number changes. Referral rewards, wallets, transactions and referral counts stay as they are. It cannot be undone, but every deduction is kept in the History list and in the activity log. Rewards paid later still add to the number. Only the main admin can do it." },
+    { k: [["payment","methods","user"],["linked","methods"],["linked","method"],["user","linked","address"],["user","linked","account"],["see","linked","number"]],
+      a: "To see what a user has linked:\n1. Open Users and tap the user.\n2. Tap Payment Methods.\nIt lists USDT, M-Pesa, EcoCash, Standard Bank and FNB Bank with the wallet address, mobile number or account number the user linked now. A method that is not linked, or that the user removed, shows None. The list updates by itself while it is open when the user changes a method in their app. It is read only." },
     { k: [["trash"],["restore","user"],["erase","user"],["deleted","users"],["bring","back","user"]],
       a: "Settings > Trash holds users you deleted from the Users page. Open Settings, enter the settings password, tap Trash. You can restore a user, or erase them for good. Erasing removes their personal data, but their deposits, withdrawals, transactions and plans stay in the other pages and in the Dashboard totals, shown as Deleted user. Erasing cannot be undone, so download the spreadsheet offered first if you need a copy." },
     { k: [["trusted","device"],["new","device"],["approve","device"],["remove","device"]],

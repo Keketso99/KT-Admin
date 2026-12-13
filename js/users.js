@@ -3686,6 +3686,105 @@ if(withdrawBtn){
     }
 
     // ===============================
+    // PAYMENT METHODS (what this user has linked now - read only, updates live)
+    // Reads payment_methods. A method the user removed (removed_at set) or never linked shows "None".
+    // ===============================
+
+    const pmBtn = document.querySelector(".payment-methods-btn");
+    const pmModal = document.getElementById("pmModal");
+
+    if(pmBtn && pmModal){
+
+        const pmBody = document.getElementById("pmBody");
+        const pmUserEl = document.getElementById("pmUser");
+        const PM_ORDER = ["usdt_trc20", "mpesa", "ecocash", "standard_bank", "fnb_bank"];
+
+        let pmUserId = null, pmToken = 0, pmChannel = null, pmPoll = null, pmTimer = null;
+
+        function pmEsc(v){
+            return String(v == null ? "" : v)
+                .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        function pmPaint(rows, failed){
+            if(failed){
+                pmBody.innerHTML = '<div class="pm-empty">Could not load payment methods. Please try again.</div>';
+                return;
+            }
+            const byMethod = {};
+            (rows || []).forEach(function(r){ byMethod[r.method] = r; });
+            pmBody.innerHTML = PM_ORDER.map(function(m){
+                const r = byMethod[m];
+                const linked = !!(r && !r.removed_at && String(r.account_details || "").trim());
+                return '<div class="pm-row' + (linked ? '' : ' none') + '">' +
+                    '<div class="pm-name">' + pmEsc(KTNetwork.label(m, r && r.network)) + '</div>' +
+                    '<div class="pm-cap">' + pmEsc(KTNetwork.linkedLabel(m)) + '</div>' +
+                    '<div class="pm-val">' + (linked ? pmEsc(r.account_details) : 'None') + '</div>' +
+                '</div>';
+            }).join("");
+        }
+
+        function pmLoad(quiet){
+            const uid = pmUserId, token = ++pmToken;
+            if(!uid) return;
+            if(!quiet) pmBody.innerHTML = '<div class="pm-empty">Loading...</div>';
+            sb.from("payment_methods")
+                .select("method, account_details, network, removed_at")
+                .eq("user_id", uid)
+                .then(function(res){
+                    if(token !== pmToken || uid !== pmUserId || pmModal.style.display === "none") return;
+                    if(res.error){ if(!quiet) pmPaint(null, true); return; }
+                    pmPaint(res.data || [], false);
+                }, function(){
+                    if(token !== pmToken || uid !== pmUserId) return;
+                    if(!quiet) pmPaint(null, true);
+                });
+        }
+
+        function pmLiveStart(){
+            pmLiveStop();
+            const uid = pmUserId;
+            try{
+                pmChannel = sb.channel("pm-" + uid + "-" + Date.now())
+                    .on("postgres_changes", { event: "*", schema: "public", table: "payment_methods", filter: "user_id=eq." + uid }, function(){
+                        clearTimeout(pmTimer);
+                        pmTimer = setTimeout(function(){ pmLoad(true); }, 250);
+                    })
+                    .subscribe();
+            }catch(e){ pmChannel = null; }
+            // safety net in case the live connection drops
+            pmPoll = setInterval(function(){ if(!document.hidden) pmLoad(true); }, 12000);
+        }
+
+        function pmLiveStop(){
+            clearTimeout(pmTimer);
+            if(pmPoll){ clearInterval(pmPoll); pmPoll = null; }
+            if(pmChannel){ try{ sb.removeChannel(pmChannel); }catch(e){} pmChannel = null; }
+        }
+
+        function pmClose(){
+            pmToken++;
+            pmLiveStop();
+            pmModal.style.display = "none";
+            pmUserId = null;
+        }
+
+        pmBtn.onclick = function(){
+            if(!currentRow) return;
+            pmUserId = currentRow.dataset.userid;
+            pmUserEl.textContent = (currentRow.querySelector("h4") || {}).textContent || "User";
+            pmModal.style.display = "flex";
+            pmLoad(false);
+            pmLiveStart();
+        };
+
+        document.getElementById("pmClose").onclick = pmClose;
+        pmModal.addEventListener("click", function(e){ if(e.target === pmModal) pmClose(); });
+
+    }
+
+    // ===============================
     // FULL RECORDS (real - admin_user_full_records / admin_user_record_details)
     // Every record that added money to / took money from this user's balance, with a View button
     // for the full details of one record. Read only: nothing here changes any data.
